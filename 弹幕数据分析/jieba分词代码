@@ -1,0 +1,56 @@
+import pandas as pd
+import re
+import jieba
+
+RAW_FILE = "raw_danmu.csv"
+SEG_FILE = "final_table_seg.xlsx"
+
+def clean_text(text):
+    if pd.isna(text):
+        return ""
+    text = str(text)
+    text = re.sub(r"http\S+", "", text)
+    text = re.sub(r"@\S+", "", text)
+    text = re.sub(r"[^\u4e00-\u9fa5]", "", text)
+    return text.strip()
+
+def seg_text(text):
+    return jieba.lcut(text)
+
+if __name__ == "__main__":
+    df = pd.read_csv(RAW_FILE)
+    df["cleaned"] = df["content"].apply(clean_text)
+    df["seg_list"] = df["cleaned"].apply(seg_text)
+    df.to_excel(SEG_FILE, index=False)
+    print(" 清洗+分词完成，输出 final_table_seg.xlsx")
+import pandas as pd
+
+SEG_FILE = "final_table_seg.xlsx"
+STOP_WORD_FILE = "stopwords.txt"
+FREQ_FILE = "word_freq.xlsx"
+
+def load_stopwords(path):
+    stop = set()
+    with open(path, "r", encoding="utf-8") as f:
+        for line in f:
+            w = line.strip()
+            if w:
+                stop.add(w)
+    return stop
+
+if __name__ == "__main__":
+    stopwords = load_stopwords(STOP_WORD_FILE)
+    df = pd.read_excel(SEG_FILE)
+
+    all_words = []
+    for seg in df["seg_list"]:
+        # seg 读出来是字符串，要转回列表；如果本身是列表可以去掉 eval
+        if isinstance(seg, str):
+            seg = eval(seg)
+        valid = [w for w in seg if len(w) > 1 and w not in stopwords]
+        all_words.extend(valid)
+
+    freq = pd.Series(all_words).value_counts()
+    df_freq = pd.DataFrame({"word": freq.index, "count": freq.values})
+    df_freq.to_excel(FREQ_FILE, index=False)
+    print("词频统计完成，输出 word_freq.xlsx")
